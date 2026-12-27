@@ -1,0 +1,7 @@
+[
+  { "id": "tide-pool", "brief": "A one-page site for a marine biologist who leads guided tide pool walks. Visitors need to understand that dates depend on the tides and ask for a place on a walk." },
+  { "id": "repair-invoice", "brief": "The invoice screen of a web app for a two-person piano repair shop. Show line items, parts and labour, what is paid and what is owed, and let them send it. Include the state where a client email is missing." },
+  { "id": "night-bus", "brief": "A mobile-first page that tells people waiting at a night bus stop when the next buses leave, readable at arm's length in the dark. Include the state where there are no more buses tonight." },
+  { "id": "seed-archive", "brief": "A browsing page for a regional seed archive: around twelve heritage vegetable varieties that growers can filter by sowing month. Include the state where no variety matches." },
+  { "id": "clinic-form", "brief": "A form for new patients at a small veterinary clinic: owner, animal, reason for visit and preferred day. People fill it in while worried and one-handed. Include validation errors and the confirmation." }
+]

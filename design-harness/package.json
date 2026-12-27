@@ -1,0 +1,28 @@
+{
+  "name": "design-harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An agent harness for UI and visual design: it looks at what it builds and cannot declare itself done.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "design": "node src/cli.ts",
+    "test": "node --test --test-concurrency=2 test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "eval:checks": "node evals/checks.ts",
+    "eval:critic": "node evals/critic.ts",
+    "eval:e2e": "node evals/e2e.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "axe-core": "4.14.1",
+    "playwright": "1.63.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}
