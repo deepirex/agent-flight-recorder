@@ -1,1 +1,0 @@
-[{ "name": "email-missing", "page": "index.html", "actions": [{ "do": "click", "selector": "#send" }] }]
