@@ -1,4 +1,5 @@
 import type { Anthropic } from "@anthropic-ai/sdk";
+import { isLocal } from "./ollama.ts";
 
 type Usage = Anthropic.Beta.BetaUsage;
 type Counts = Pick<Usage, "input_tokens" | "output_tokens" | "cache_creation_input_tokens" | "cache_read_input_tokens">;
@@ -12,7 +13,15 @@ const PRICES: Record<string, [number, number, number]> = {
   "claude-sonnet-5-6": [2, 10, 0.1],
   "claude-sonnet-5-5": [2, 10, 0.1],
   "claude-fable-5-2": [8, 40, 0.2],
+  "claude-haiku-5-5": [0.1, 0.5, 0.01],
 };
+
+/** Local models cost time, not money. Haiku's rates are five times higher when the prompt is over 100K tokens. */
+function price(model: string, prompt: number): [number, number, number] | undefined {
+  if (isLocal(model)) return [0, 0, 0];
+  if (model === "claude-haiku-5-5" && prompt > 100_000) return [0.5, 2.5, 0.05];
+  return PRICES[model];
+}
 
 export class BudgetExceeded extends Error {}
 
@@ -31,7 +40,7 @@ export class Budget {
 
   /** A budget that can't price a model is no budget, so an unknown model fails before the first call. */
   static assertPriced(model: string) {
-    if (!PRICES[model]) throw new Error(`No price for ${model}. Add it to PRICES in src/budget.ts.`);
+    if (!price(model, 0)) throw new Error(`No price for ${model}. Add it to PRICES in src/budget.ts.`);
   }
 
   check() {
@@ -46,12 +55,13 @@ export class Budget {
     // Top-level usage leaves out compaction passes and declined attempts; iterations lists all of them.
     const parts: (Counts & { model?: string | null })[] = usage.iterations?.length ? usage.iterations : [usage];
     for (const part of parts) {
-      const [input, output, read] = PRICES[part.model ?? model] ?? PRICES[model]!;
       const written = part.cache_creation_input_tokens ?? 0;
       const cached = part.cache_read_input_tokens ?? 0;
+      const prompt = part.input_tokens + written + cached;
+      const [input, output, read] = price(part.model ?? model, prompt) ?? price(model, prompt)!;
       this.usd += (part.input_tokens * input + written * input * 1.25 + cached * read + part.output_tokens * output) / 1e6;
       this.cacheRead += cached;
-      this.inputTotal += part.input_tokens + written + cached;
+      this.inputTotal += prompt;
     }
   }
 

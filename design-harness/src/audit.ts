@@ -1,8 +1,8 @@
 import path from "node:path";
 import { z } from "zod";
-import { State, type Finding, type Render, type Studio, type Viewport } from "./browser.ts";
+import { State, Studio, type Finding, type Render, type Viewport } from "./browser.ts";
 import { contrastFailures, parseTokens, tokenColors } from "./direction.ts";
-import { TOKENS_FILE, ToolError, type Workspace } from "./workspace.ts";
+import { TOKENS_FILE, ToolError, Workspace } from "./workspace.ts";
 
 /** The builder lists the states worth checking here: open menus, errors, empty lists. */
 export const STATES_FILE = "states.json";
@@ -123,6 +123,17 @@ export async function audit(ws: Workspace, studio: Studio): Promise<Audit> {
   const renders = done.filter((r) => r !== undefined);
   const all = merge(renders, [...findings, ...tokenFindings(ws)]);
   return { fingerprint, findings: all, blockers: all.filter((f) => f.severity === "block"), renders };
+}
+
+/** Audit a finished folder on its own. */
+export async function auditDir(dir: string): Promise<Audit> {
+  const ws = new Workspace(dir);
+  const studio = new Studio(ws);
+  try {
+    return await audit(ws, studio);
+  } finally {
+    await studio.close();
+  }
 }
 
 export function describe(findings: Finding[], limit = 30): string {

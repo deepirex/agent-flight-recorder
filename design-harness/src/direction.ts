@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ask, text, type ContentBlock, type Effort, type Runtime } from "./model.ts";
 
-const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe("Six-digit hex, such as #1a2b3c");
 export const Direction = z.object({
   name: z.string(),
   idea: z.string().describe("The point of view in two sentences, tied to this brief's subject and audience"),

@@ -5,7 +5,8 @@
 import { parseArgs } from "node:util";
 import { Budget } from "../src/budget.ts";
 import { critique, objections } from "../src/critic.ts";
-import { claude, text, type Effort } from "../src/model.ts";
+import { router } from "../src/models.ts";
+import { text, type Effort } from "../src/model.ts";
 import { Trace } from "../src/trace.ts";
 import { auditFixture, type Edit } from "./checks.ts";
 
@@ -35,13 +36,17 @@ audits.forEach((a, i) => {
   if (a.blockers.length) throw new Error(`"${CASES[i]!.name}" should pass the browser checks but has: ${a.blockers[0]!.rule} ${a.blockers[0]!.where} ${a.blockers[0]!.message}`);
 });
 console.log(`${CASES.length} cases ready\n`);
-const budget = new Budget({ usd: Number(v["max-usd"]), calls: 200, minutes: 30 });
-const rt = { call: claude(), budget, trace: new Trace("evals/results/critic") };
+const budget = new Budget({ usd: Number(v["max-usd"]), calls: 200, minutes: 180 });
+const rt = { call: router(), budget, trace: new Trace("evals/results/critic") };
 let right = 0;
 for (const [i, c] of CASES.entries()) {
   const runs = await Promise.all(Array.from({ length: trials }, () =>
-    critique(rt, { brief: [text(BRIEF)], audit: audits[i]!, model: v.model, effort: v.effort as Effort })));
-  const raised = runs.map(objections);
+    critique(rt, { brief: [text(BRIEF)], audit: audits[i]!, model: v.model, effort: v.effort as Effort })
+      .then(objections, (err: Error) => {
+        if (/^The critic /.test(err.message)) return null; // it answered, but not usably: a wrong verdict
+        throw err;
+      })));
+  const raised = runs.filter((o) => o !== null);
   const agreed = raised.filter((o) => o.length > 0 === c.object).length;
   right += agreed;
   console.log(`${agreed}/${trials} right  ${c.name} (should ${c.object ? "object" : "pass"})${agreed < trials && raised.flat()[0] ? `\n    e.g. ${raised.flat()[0]}` : ""}`);

@@ -6,9 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { audit } from "../src/audit.ts";
-import { Studio } from "../src/browser.ts";
-import { Workspace } from "../src/workspace.ts";
+import { auditDir } from "../src/audit.ts";
 
 export const CLEAN = path.join(path.dirname(fileURLToPath(import.meta.url)), "clean");
 export type Edit = [file: string, find: string, replace: string];
@@ -54,12 +52,9 @@ export async function auditFixture(edits: Edit[]) {
     if (!before.includes(find)) throw new Error(`Stale case: "${find}" is not in ${file}`);
     fs.writeFileSync(path.join(dir, file), before.replace(find, () => replace));
   }
-  const ws = new Workspace(dir);
-  const studio = new Studio(ws);
   try {
-    return await audit(ws, studio);
+    return await auditDir(dir);
   } finally {
-    await studio.close();
     fs.rmSync(dir, { recursive: true });
   }
 }

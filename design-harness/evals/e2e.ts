@@ -6,12 +6,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { audit, type Audit } from "../src/audit.ts";
-import { Studio } from "../src/browser.ts";
+import { auditDir, type Audit } from "../src/audit.ts";
 import { Budget } from "../src/budget.ts";
 import { design } from "../src/harness.ts";
 import { unattended } from "../src/human.ts";
-import { ask, claude, image, text, type Runtime } from "../src/model.ts";
+import { router } from "../src/models.ts";
+import { ask, image, text, type Runtime } from "../src/model.ts";
 import { Trace } from "../src/trace.ts";
 import { Workspace } from "../src/workspace.ts";
 
@@ -32,21 +32,11 @@ const JUDGE = "You compare two pages made for the same brief. Decide which one t
 const measured = (a: Audit) => a.blockers.filter((f) => !f.rule.startsWith("token-"));
 const shots = (a: Audit) => a.renders.filter((r) => /@ (mobile|desktop)$/.test(r.label)).slice(0, 4).flatMap((r) => [text(r.label), ...r.shots.slice(0, 2).map(image)]);
 
-async function inspect(dir: string) {
-  const ws = new Workspace(dir);
-  const studio = new Studio(ws);
-  try {
-    return await audit(ws, studio);
-  } finally {
-    await studio.close();
-  }
-}
-
 const rows: { winner: string }[] = [];
 for (const { id, brief } of briefs)
   for (let t = 1; t <= Number(v.trials); t++) {
     const dir = path.join(out, `${id}-${t}`);
-    const rt: Runtime = { call: claude(), budget: new Budget({ usd: 2, calls: 10, minutes: 30 }), trace: new Trace(path.join(dir, "eval")) };
+    const rt: Runtime = { call: router(), budget: new Budget({ usd: 2, calls: 10, minutes: 30 }), trace: new Trace(path.join(dir, "eval")) };
 
     const single = new Workspace(path.join(dir, "single"));
     const { html } = await ask(rt, { role: "builder", model: v.model, effort: "medium", schema: z.object({ html: z.string() }),
@@ -54,9 +44,9 @@ for (const { id, brief } of briefs)
       content: [text(brief)] });
     single.write("index.html", html);
     const singleUsd = rt.budget.usd;
-    const harness = await design({ brief, dir: path.join(dir, "harness"), call: claude(), human: unattended, model: v.model, limits: { usd: Number(v["max-usd"]) } });
+    const harness = await design({ brief, dir: path.join(dir, "harness"), call: router(), human: unattended, model: v.model, limits: { usd: Number(v["max-usd"]) } });
 
-    const [a, b] = [await inspect(path.join(dir, "harness")), await inspect(path.join(dir, "single"))];
+    const [a, b] = [await auditDir(path.join(dir, "harness")), await auditDir(path.join(dir, "single"))];
     const compare = (x: Audit, y: Audit) => ask(rt, { role: "judge", model: judgeModel, effort: "medium", system: JUDGE, schema: Pick,
       content: [text(`<brief>\n${brief}\n</brief>\nFirst page:`), ...shots(x), text("Second page:"), ...shots(y)] });
     const [one, two] = await Promise.all([compare(a, b), compare(b, a)]);

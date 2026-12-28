@@ -23,6 +23,7 @@ export interface Options {
   /** What this person has liked and disliked before. Read at the start and added to. */
   tasteFile?: string;
   model?: string;
+  explorerModel?: string;
   criticModel?: string;
   effort?: Effort;
   directions?: number;
@@ -69,10 +70,12 @@ When you believe the page is done, stop calling tools and say in two or three se
 export async function design(opts: Options): Promise<Result> {
   const model = opts.model ?? "claude-opus-5-6";
   const criticModel = opts.criticModel ?? model;
+  const explorerModel = opts.explorerModel ?? model;
   const effort = opts.effort ?? "medium";
   const maxRepairs = opts.maxRepairs ?? 6;
   const maxCritiques = opts.maxCritiques ?? 3;
   Budget.assertPriced(model);
+  Budget.assertPriced(explorerModel);
   Budget.assertPriced(criticModel);
 
   const ws = new Workspace(opts.dir);
@@ -98,7 +101,7 @@ export async function design(opts: Options): Promise<Result> {
   };
 
   try {
-    trace.log("start", { brief: opts.brief, model, criticModel, effort, limits: budget.limits });
+    trace.log("start", { brief: opts.brief, model, explorerModel, criticModel, effort, limits: budget.limits });
 
     // 1. Agree a direction and lock it, before any code exists to defend.
     if (opts.tokens) ws.writeTokens(opts.tokens);
@@ -106,7 +109,7 @@ export async function design(opts: Options): Promise<Result> {
       if (fs.existsSync(directionFile)) direction = JSON.parse(fs.readFileSync(directionFile, "utf8")) as Direction;
     } else {
       const tasteNote = taste ? [text(`<earlier_choices_by_this_person>\n${taste}\n</earlier_choices_by_this_person>`)] : [];
-      const options = await explore(rt, { brief: [...brief, ...tasteNote], model, effort, count: opts.directions ?? 4 });
+      const options = await explore(rt, { brief: [...brief, ...tasteNote], model: explorerModel, effort, count: opts.directions ?? 4 });
       const { index, reason } = await opts.human.pickDirection(options);
       direction = options[index]!;
       ws.writeTokens(tokensCss(direction));

@@ -25,6 +25,8 @@ export type CallModel = (request: ModelRequest) => Promise<Message>;
 const COMPACTION_INSTRUCTIONS = `Summarize this design session so the work can continue. Keep: what the user asked for and every correction they gave; design decisions and why; which files exist and what each holds; unresolved check failures and critic findings; approaches already tried that did not work. Leave out file contents and descriptions of old screenshots: both can be read or rendered again.`;
 
 export function toRequest(req: ModelRequest) {
+  // Haiku has no fallback model to hand a declined request to.
+  const fallback = !req.model.startsWith("claude-haiku");
   return {
     model: req.model,
     max_tokens: req.role === "builder" ? 128_000 : 32_000,
@@ -37,8 +39,8 @@ export function toRequest(req: ModelRequest) {
     system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
     cache_control: { type: "ephemeral" },
     messages: req.messages,
-    fallbacks: "default",
-    betas: ["server-side-fallback-2026-07-01", ...(req.tools ? ["context-management-2025-06-27", "compact-2026-01-12"] : [])],
+    ...(fallback && { fallbacks: "default" as const }),
+    betas: [...(fallback ? ["server-side-fallback-2026-07-01"] : []), ...(req.tools ? ["context-management-2025-06-27", "compact-2026-01-12"] : [])],
     ...(req.tools && {
       tools: req.tools,
       context_management: {
@@ -109,15 +111,15 @@ export async function ask<T>(
   const { content, schema, ...rest } = req;
   let problem = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const reply = await callMetered(rt, { ...rest, messages: [{ role: "user", content }], schema: jsonSchema(schema) });
+    const reply = await callMetered(rt, { ...rest, messages: [{ role: "user", content: problem ? [...content, text(`An earlier answer to this ${problem}. Answer again, in the required format.`)] : content }], schema: jsonSchema(schema) });
     if (reply.stop_reason !== "end_turn") {
       problem = `stopped with ${reply.stop_reason}`;
       if (reply.stop_reason === "refusal") break;
       continue;
     }
-    const text = reply.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    const answer = reply.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     try {
-      return schema.parse(JSON.parse(text));
+      return schema.parse(JSON.parse(answer));
     } catch (err) {
       problem = `returned unusable output (${(err as Error).message.slice(0, 200)})`;
     }

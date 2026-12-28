@@ -8,7 +8,9 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "doctor": "node src/doctor.ts",
     "design": "node src/cli.ts",
+    "compare": "node evals/compare.ts",
     "test": "node --test --test-concurrency=2 test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "eval:checks": "node evals/checks.ts",

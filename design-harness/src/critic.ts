@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { describe, type Audit } from "./audit.ts";
 import type { Direction } from "./direction.ts";
+import { isLocal } from "./ollama.ts";
 import { ask, image, text, type ContentBlock, type Effort, type Runtime } from "./model.ts";
 
 const MAX_SHOTS = 50;
+/** Local models have small contexts and lose track of many images. */
+const MAX_SHOTS_LOCAL = 8;
 const Level = z.enum(["fails", "weak", "solid", "strong"]);
 const DIMENSIONS = ["brief_fit", "hierarchy", "typography", "composition", "distinctiveness", "copy", "honesty"] as const;
 
@@ -48,10 +51,13 @@ export async function critique(
   const warnings = opts.audit.findings.filter((f) => f.severity === "warn");
   if (warnings.length) content.push(text(`Automated warnings you may weigh:\n${describe(warnings)}`));
   const shots = opts.audit.renders.flatMap((r) =>
-    r.shots.map((png, i) => ({ label: `${r.label}, part ${i + 1} of ${r.shots.length}`, png })));
-  for (const s of shots.slice(0, MAX_SHOTS)) content.push(text(`Screenshot: ${s.label}`), image(s.png));
-  if (shots.length > MAX_SHOTS) {
-    const left = shots.slice(MAX_SHOTS).map((s) => s.label).join("; ");
+    r.shots.map((png, i) => ({ label: `${r.label}, part ${i + 1} of ${r.shots.length}`, png, part: i })));
+  const max = isLocal(opts.model) ? MAX_SHOTS_LOCAL : MAX_SHOTS;
+  // If some must be left out, keep the top of every render before the rest of any.
+  if (shots.length > max) shots.sort((a, b) => a.part - b.part);
+  for (const s of shots.slice(0, max)) content.push(text(`Screenshot: ${s.label}`), image(s.png));
+  if (shots.length > max) {
+    const left = shots.slice(max).map((s) => s.label).join("; ");
     rt.trace.log("critic-truncated", { left, say: `critic did not see: ${left}` });
     content.push(text(`Not shown for lack of room, so don't assume anything about them: ${left}`));
   }
